@@ -1,0 +1,368 @@
+<!-- ZEVMAP 충전기 모델 도감(32종) · EV 차량 DB(13종) · 차종×충전기 궁합 계산기 & 히트맵 -->
+<template id="zev-SpecsPage">
+  ##
+  const tab = data.tab || 'chargers';
+  const setTab = (next) => component.refresh({ tab: next });
+  const tabBtn = (k) => tab === k ? 'bg-ev-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200';
+  const bodyComp = tab === 'vehicles'
+    ? tmpl.zev.VehicleDbTab({})
+    : tab === 'compat'
+      ? tmpl.zev.CompatTab({})
+      : tmpl.zev.ChargerCatalogTab({});
+  ##
+  <main class="zev-SpecsPage flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <h1 class="text-2xl font-black text-slate-900">##-t('specs_title')##</h1>
+      <div class="flex flex-wrap gap-2 text-xs font-bold">
+        <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-tabBtn('chargers')##" data-co-event="##:{click: () => setTab('chargers')}##">🔌 ##-t('specs_tab_chargers')##</button>
+        <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-tabBtn('vehicles')##" data-co-event="##:{click: () => setTab('vehicles')}##">🚗 ##-t('specs_tab_vehicles')##</button>
+        <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-tabBtn('compat')##" data-co-event="##:{click: () => setTab('compat')}##">⚡ ##-t('specs_tab_compat')##</button>
+      </div>
+    </div>
+    ##%bodyComp##
+  </main>
+</template>
+
+<template id="zev-ChargerCatalogTab">
+  ##
+  const query = { search: '', manufacturer: '', highVoltageOnly: false, boostOnly: false, sortBy: 'kw_desc', page: 1, limit: 12 };
+  const resultsComp = tmpl.zev.ChargerResults({ loading: true, items: [] });
+
+  const load = async () => {
+    try {
+      const res = await window.api.listChargerModels(query);
+      resultsComp.refresh({
+        loading: false,
+        items: res.items || [],
+        total: res.total,
+        page: res.page,
+        totalPages: res.totalPages,
+        onPage: (p) => { query.page = p; load(); },
+        onDetail: (m) => {
+          let closeFn = () => {};
+          const modal = tmpl.zev.ChargerDetailModal({ model: m, onClose: () => closeFn() });
+          closeFn = window.ui.openModal(modal);
+        },
+      });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  setTimeout(() => load(), 20);
+  ##
+  <div class="zev-ChargerCatalogTab space-y-4">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2.5 text-xs">
+      <input type="text" placeholder="##-t('specs_search_charger')##" class="flex-1 min-w-[200px] rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-ev-500" data-co-event="##:{input: (e) => { query.search = e.target.value; query.page = 1; load(); }}##" />
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { query.manufacturer = e.target.value; query.page = 1; load(); }}##">
+        <option value="">メーカー（すべて）</option>
+        <option value="Shindengen">新電元工業 (Shindengen)</option>
+        <option value="Nichicon">ニチコン (Nichicon)</option>
+        <option value="Takaoka Toko">東光高岳 (Takaoka Toko)</option>
+        <option value="ABB">ABB</option>
+        <option value="HASETEC">ハセテック (HASETEC)</option>
+        <option value="Delta Electronics">デルタ電子 (Delta)</option>
+        <option value="PowerX">パワーエックス (PowerX)</option>
+        <option value="Tesla">テスラ (Tesla)</option>
+      </select>
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { query.sortBy = e.target.value; load(); }}##">
+        <option value="kw_desc">最大出力順</option>
+        <option value="voltage_desc">対応電圧順</option>
+        <option value="manufacturer">メーカー順</option>
+      </select>
+      <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-bold cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { query.highVoltageOnly = e.target.checked; query.page = 1; load(); }}##" />900V+ 超急速</label>
+      <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 font-bold cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { query.boostOnly = e.target.checked; query.page = 1; load(); }}##" />ブースト低下機種</label>
+    </div>
+    ##%resultsComp##
+  </div>
+</template>
+
+<template id="zev-ChargerResults">
+  ##
+  const items = data.items || [];
+  ##
+  <div class="zev-ChargerResults space-y-4">
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else { ##
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        ## items.forEach((m) => { const pctPeak = Math.min(100, Math.round((m.maxSinglePortKw / 350) * 100)); const pctCont = Math.min(100, Math.round(((m.continuousSinglePortKw || m.maxSinglePortKw) / 350) * 100)); ##
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 hover:border-ev-400 transition shadow-sm cursor-pointer" data-co-event="##:{click: () => data.onDetail(m)}##">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-ev-700">##-m.manufacturerJa## (##-m.manufacturerEn##)</div>
+                <h3 class="text-sm font-extrabold text-slate-900">##-window.pickText(m.displayNameJa, m.displayNameKo)##</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-xs font-black ##-(m.outputVoltageMaxV || 0) >= 900 ? 'bg-ev-600 text-white' : 'bg-slate-800 text-white'##">##-m.maxSinglePortKw##kW</span>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] font-bold text-slate-500">
+                <span>ピーク ##-m.maxSinglePortKw##kW ##-m.hasBoostMode ? '→ 連続 ' + (m.continuousSinglePortKw || '?') + 'kW' : '(連続)'##</span>
+                <span>##-m.outputVoltageMinV || '?'##–##-m.outputVoltageMaxV || '?'##V / ##-m.maxBoostCurrentA || '?'##A</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden relative">
+                <div class="absolute inset-y-0 left-0 bg-ev-200 rounded-full" style="width:##-pctPeak##%"></div>
+                <div class="absolute inset-y-0 left-0 bg-ev-600 rounded-full" style="width:##-pctCont##%"></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1 text-[10px] font-bold">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">##-m.portCount##口 · ##-m.powerSharingMode##</span>
+              ## if (m.chademoProtocolRev) { ##<span class="px-1.5 py-0.5 rounded bg-volt-50 text-volt-700">CHAdeMO ##-m.chademoProtocolRev##</span>## } ##
+              ## if (m.hasBuiltInBattery) { ##<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">蓄電池 ##-m.batteryCapacityKwh##kWh</span>## } ##
+              ## if (m.boostDurationMin) { ##<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">ブースト ##-m.boostDurationMin##分</span>## } ##
+            </div>
+            <p class="text-[11px] text-slate-600 line-clamp-2">##-m.notesKo##</p>
+          </div>
+        ## }); ##
+      </div>
+      ##%tmpl.zev.Pagination({ page: data.page, totalPages: data.totalPages, total: data.total, onPage: data.onPage })##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-ChargerDetailModal">
+  ##
+  const m = data.model;
+  ##
+  <div class="zev-ChargerDetailModal fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto zev-fade-in">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-xs font-bold text-ev-700">##-m.manufacturerJa## · ##-m.modelCode##</div>
+          <h3 class="text-lg font-black text-slate-900">##-window.pickText(m.displayNameJa, m.displayNameKo)##</h3>
+        </div>
+        <button type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50"><span class="text-slate-500 block">1口ピーク / 連続</span><strong>##-m.maxSinglePortKw## / ##-m.continuousSinglePortKw || '-'## kW</strong></div>
+        <div class="p-3 rounded-xl bg-slate-50"><span class="text-slate-500 block">電圧 / 電流</span><strong>##-m.outputVoltageMinV || '?'##–##-m.outputVoltageMaxV || '?'##V · ##-m.maxBoostCurrentA || '?'##A</strong></div>
+        <div class="p-3 rounded-xl bg-slate-50"><span class="text-slate-500 block">ブースト / 出力分配</span><strong>##-m.hasBoostMode ? (m.boostDurationMin || '?') + '分' : 'なし'## · ##-m.powerSharingMode##</strong></div>
+        <div class="p-3 rounded-xl bg-slate-50"><span class="text-slate-500 block">公式型番</span><strong>##-(m.officialModelNumbers || []).join(', ')##</strong></div>
+      </div>
+      <p class="text-xs text-slate-700 leading-relaxed bg-ev-50/70 p-3 rounded-xl">##-m.notesKo##</p>
+      <div class="text-[11px] text-slate-400">出典: ##-m.sourceReference## (信頼度: ##-m.specConfidence##)</div>
+      <div class="flex justify-end">
+        <button type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('close')##</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="zev-VehicleDbTab">
+  ##
+  const query = { search: '', v2hOnly: false, sortBy: 'dc_desc', page: 1, limit: 20 };
+  const resultsComp = tmpl.zev.VehicleResults({ loading: true, items: [] });
+  const load = async () => {
+    try {
+      const res = await window.api.listEvModels(query);
+      resultsComp.refresh({
+        loading: false,
+        items: res.items || [],
+        total: res.total,
+        page: res.page,
+        totalPages: res.totalPages,
+        onPage: (p) => { query.page = p; load(); },
+        onSelectCar: (code) => {
+          window.api.setSelectedVehicleCode(code);
+          window.ui.showToast('내 차로 설정되었습니다. 지도로 이동합니다!', 'success');
+          window.zevNavigate('/map');
+        },
+      });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  setTimeout(() => load(), 20);
+  ##
+  <div class="zev-VehicleDbTab space-y-4">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2.5 text-xs">
+      <input type="text" placeholder="##-t('specs_search_ev')##" class="flex-1 min-w-[200px] rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-ev-500" data-co-event="##:{input: (e) => { query.search = e.target.value; query.page = 1; load(); }}##" />
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { query.sortBy = e.target.value; load(); }}##">
+        <option value="dc_desc">最大急速kW順</option>
+        <option value="range_desc">WLTC航続距離順</option>
+        <option value="voltage_desc">バッテリー電圧順</option>
+        <option value="battery_desc">バッテリー容量順</option>
+      </select>
+      <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ev-50 text-ev-800 font-bold cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { query.v2hOnly = e.target.checked; load(); }}##" />V2H対応</label>
+    </div>
+    ##%resultsComp##
+  </div>
+</template>
+
+<template id="zev-VehicleResults">
+  ##
+  const items = data.items || [];
+  ##
+  <div class="zev-VehicleResults space-y-4">
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else { ##
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        ## items.forEach((v) => { ##
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-sm flex flex-col">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-ev-700">##-v.manufacturerJa## (##-v.manufacturerEn##)</div>
+                <h3 class="text-sm font-extrabold text-slate-900">##-v.modelNameJa## · ##-v.gradeName##</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-black">##-v.maxDcChargeKw##kW</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+              <div class="p-2 rounded-lg bg-slate-50"><div class="text-slate-400">バッテリー</div><strong>##-v.batteryGrossKwh##kWh</strong></div>
+              <div class="p-2 rounded-lg bg-slate-50"><div class="text-slate-400">公称電圧</div><strong class="##-v.batteryNominalVoltageV >= 500 ? 'text-ev-700' : 'text-slate-900'##">##-v.batteryNominalVoltageV##V</strong></div>
+              <div class="p-2 rounded-lg bg-slate-50"><div class="text-slate-400">WLTC</div><strong>##-v.wltcRangeKm || '-'##km</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-1 text-[10px] font-bold">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100">##-v.dcConnectorStandard##</span>
+              ## if (v.hasOnboard400vBooster) { ##<span class="px-1.5 py-0.5 rounded bg-volt-100 text-volt-700">400V昇圧器</span>## } ##
+              ## if (v.supportsV2h) { ##<span class="px-1.5 py-0.5 rounded bg-ev-100 text-ev-700">V2H対応</span>## } ##
+            </div>
+            <p class="text-[11px] text-slate-600 flex-1">##-v.notesKo##</p>
+            <button type="button" class="w-full py-2 rounded-xl bg-ev-600 hover:bg-ev-700 text-white text-xs font-bold cursor-pointer" data-co-event="##:{click: () => data.onSelectCar(v.vehicleCode)}##">🗺️ ##-t('specs_set_my_car')##</button>
+          </div>
+        ## }); ##
+      </div>
+      ##%tmpl.zev.Pagination({ page: data.page, totalPages: data.totalPages, total: data.total, onPage: data.onPage })##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-CompatTab">
+  ##
+  let evList = [];
+  let chList = [];
+  const formState = { vehicleCode: 'HYUNDAI_IONIQ5_84', chargerModelCode: 'TAKAOKA_SERA_400', simultaneousCars: 1, roadCategory: 'HIGHWAY_SAPA' };
+  let heatMode = 'peak';
+  const calcResSlot = tmpl.zev.CompatCalcResult({ data: null });
+  const heatSlot = tmpl.zev.CompatHeatmap({ loading: true });
+
+  const runCalc = async () => {
+    try {
+      const res = await window.api.calculateCompatibility(formState);
+      calcResSlot.refresh({ result: res });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  const loadHeat = async (mode) => {
+    heatMode = mode;
+    try {
+      const h = await window.api.getCompatibilityHeatmap(mode);
+      heatSlot.refresh({ loading: false, heatmap: h, mode, onSwitchMode: (m) => loadHeat(m) });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-CompatTab space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
+      <h2 class="text-base font-extrabold text-slate-900">##-t('specs_calc_title')##</h2>
+      <div class="grid md:grid-cols-4 gap-3 text-xs">
+        <select data-co-element-ref="##:evSel##" class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { formState.vehicleCode = e.target.value; runCalc(); }}##"></select>
+        <select data-co-element-ref="##:chSel##" class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { formState.chargerModelCode = e.target.value; runCalc(); }}##"></select>
+        <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { formState.simultaneousCars = Number(e.target.value); runCalc(); }}##">
+          <option value="1">単独充電（1台）</option>
+          <option value="2">2台同時充電</option>
+          <option value="3">3台同時充電</option>
+        </select>
+        <button type="button" class="rounded-xl bg-ev-600 hover:bg-ev-700 text-white font-bold px-4 py-2 cursor-pointer" data-co-event="##:{click: runCalc}##">##-t('specs_calc_btn')##</button>
+      </div>
+      ##%calcResSlot##
+    </div>
+    ##%heatSlot##
+  </div>
+  ###
+  setTimeout(async () => {
+    try {
+      const [evs, chs] = await Promise.all([
+        window.api.listEvModels({ limit: 50 }),
+        window.api.listChargerModels({ limit: 50 }),
+      ]);
+      evList = evs.items || [];
+      chList = chs.items || [];
+      if (evSel) {
+        evSel.innerHTML = evList.map((e) => `<option value="${e.vehicleCode}" ${e.vehicleCode === formState.vehicleCode ? 'selected' : ''}>${e.manufacturerEn} ${e.modelNameJa} (${e.batteryNominalVoltageV}V)</option>`).join('');
+      }
+      if (chSel) {
+        chSel.innerHTML = chList.map((c) => `<option value="${c.modelCode}" ${c.modelCode === formState.chargerModelCode ? 'selected' : ''}>${window.pickText(c.displayNameJa, c.displayNameKo)}</option>`).join('');
+      }
+      await Promise.all([runCalc(), loadHeat(heatMode)]);
+    } catch {
+      // ignore
+    }
+  }, 30);
+  ##
+</template>
+
+<template id="zev-CompatCalcResult">
+  ##
+  const r = data.result;
+  if (!r) {
+  ##
+  <div class="zev-CompatCalcResult text-xs text-slate-400">##-t('loading')##</div>
+  ##
+  } else {
+  const e = r.estimate;
+  ##
+  <div class="zev-CompatCalcResult rounded-xl border p-4 space-y-3 ##-e.compatibleFlag ? 'bg-ev-50/60 border-ev-200' : 'bg-rose-50 border-rose-200'##">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
+      <div class="bg-white rounded-xl p-3"><div class="text-[10px] text-slate-500">期待ピーク出力</div><div class="text-xl font-black ##-e.compatibleFlag ? 'text-ev-600' : 'text-rose-600'##">##-e.expectedPeakKw## kW</div></div>
+      <div class="bg-white rounded-xl p-3"><div class="text-[10px] text-slate-500">ブースト後連続</div><div class="text-xl font-black text-slate-800">##-e.expectedPostKw## kW</div></div>
+      <div class="bg-white rounded-xl p-3"><div class="text-[10px] text-slate-500">20→80% (##-e.energy20To80Kwh##kWh)</div><div class="text-xl font-black text-volt-600">##-e.estMinutes20To80 ? e.estMinutes20To80 + '分' : '不可'##</div></div>
+      <div class="bg-white rounded-xl p-3"><div class="text-[10px] text-slate-500">eMP プレミアム 30分</div><div class="text-lg font-black text-slate-800">##-e.effectiveYenPerKwhPremium ? e.effectiveYenPerKwhPremium + '円/kWh' : '-'##</div></div>
+      <div class="bg-white rounded-xl p-3"><div class="text-[10px] text-slate-500">eMP ライト 高速30分</div><div class="text-lg font-black text-amber-600">##-e.effectiveYenPerKwhLight ? e.effectiveYenPerKwhLight + '円/kWh' : '-'##</div></div>
+    </div>
+    ## if (e.warningMessageKo) { ##
+      <div class="text-xs font-bold text-rose-700 bg-white/80 rounded-lg px-3 py-2 border border-rose-200">⚠️ ##-e.warningMessageKo##</div>
+    ## } ##
+  </div>
+  ## } ##
+</template>
+
+<template id="zev-CompatHeatmap">
+  ##
+  const h = data.heatmap;
+  const mode = data.mode || 'peak';
+  const cellCls = (c) => {
+    if (!c.compatibleFlag) return 'bg-rose-100 text-rose-700';
+    if (c.kw >= 180) return 'bg-ev-600 text-white';
+    if (c.kw >= 110) return 'bg-ev-400 text-slate-900';
+    if (c.kw >= 70) return 'bg-ev-200 text-slate-900';
+    return 'bg-slate-100 text-slate-700';
+  };
+  ##
+  <div class="zev-CompatHeatmap bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-base font-extrabold text-slate-900">##-t('specs_heatmap_title')##</h2>
+      <div class="flex gap-1.5 text-xs font-bold">
+        <button type="button" class="px-3 py-1.5 rounded-lg cursor-pointer ##-mode === 'peak' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'##" data-co-event="##:{click: () => data.onSwitchMode('peak')}##">##-t('specs_heatmap_peak')##</button>
+        <button type="button" class="px-3 py-1.5 rounded-lg cursor-pointer ##-mode === 'post' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'##" data-co-event="##:{click: () => data.onSwitchMode('post')}##">##-t('specs_heatmap_post')##</button>
+      </div>
+    </div>
+    ## if (data.loading || !h) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else { ##
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-left text-[11px] text-slate-500">
+              <th class="py-2 pr-3 font-bold">車種（公称電圧）</th>
+              ## (h.chargers || []).forEach((c) => { ##
+                <th class="py-2 px-1.5 text-center font-bold">##-c.modelCode.split('_').slice(-2).join(' ')##<div class="text-[9px] text-slate-400">##-c.maxSinglePortKw##kW</div></th>
+              ## }); ##
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ## (h.rows || []).forEach((row) => { ##
+              <tr>
+                <td class="py-2 pr-3 font-bold text-slate-800 whitespace-nowrap">##-row.manufacturerEn## ##-row.modelNameJa## <span class="text-[10px] text-slate-400">##-row.batteryNominalVoltageV##V</span></td>
+                ## (row.cells || []).forEach((c) => { ##
+                  <td class="p-1 text-center"><span class="inline-block w-full py-1 rounded font-extrabold ##-cellCls(c)##">##-c.compatibleFlag ? c.kw : 'ERR'##</span></td>
+                ## }); ##
+              </tr>
+            ## }); ##
+          </tbody>
+        </table>
+      </div>
+    ## } ##
+  </div>
+</template>

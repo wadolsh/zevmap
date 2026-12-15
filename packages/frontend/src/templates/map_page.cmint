@@ -1,0 +1,301 @@
+<!-- ZEVMAP 실시간 EV 충전소 맵 (IKUMAP 코어 + 3계층 드로어 + 폴리곤) -->
+<template id="zev-MapPage">
+  ##
+  const ctrl = window.createMapPageController();
+  const f = ctrl.filters;
+  ##
+  <main class="zev-MapPage flex-1 flex flex-col">
+    <div class="bg-white border-b border-slate-200 px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2.5">
+        ##%ctrl.vehicleSelectSlot##
+        <input type="text" placeholder="##-t('map_search_placeholder')##" class="flex-1 min-w-[180px] rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:ring-2 focus:ring-ev-500 outline-none" data-co-event="##:{input: (e) => { f.search = e.target.value; ctrl.loadStations(); }}##" />
+        <select class="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs bg-white" data-co-event="##:{change: (e) => { f.roadCategory = e.target.value; ctrl.loadStations(); }}##">
+          <option value="">##-t('map_filter_all_road')##</option>
+          <option value="HIGHWAY_SAPA">##-t('map_filter_highway')##</option>
+          <option value="COMMERCIAL_FACILITY">##-t('map_filter_commercial')##</option>
+          <option value="DEALER">##-t('map_filter_dealer')##</option>
+          <option value="GENERAL_ROAD">##-t('map_filter_general')##</option>
+        </select>
+        <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { f.supports1000v = e.target.checked; ctrl.loadStations(); }}##" />##-t('map_filter_1000v')##</label>
+        <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { f.supportsNacs = e.target.checked; ctrl.loadStations(); }}##" />##-t('map_filter_nacs')##</label>
+        <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" data-co-event="##:{change: (e) => { f.freeParkingOnly = e.target.checked; ctrl.loadStations(); }}##" />##-t('map_filter_free_park')##</label>
+        <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 px-2 py-1 rounded-lg bg-ev-50 text-ev-800 cursor-pointer"><input type="checkbox" checked data-co-event="##:{change: (e) => ctrl.toggleZones(e.target.checked)}##" />##-t('map_toggle_zones')##</label>
+        <button type="button" class="px-3 py-1.5 rounded-xl bg-ev-600 hover:bg-ev-700 text-white text-xs font-bold cursor-pointer" data-co-event="##:{click: () => ctrl.openAddStation()}##">+ ##-t('map_add_station')##</button>
+      </div>
+    </div>
+    <div class="flex-1 grid lg:grid-cols-12 min-h-[600px]">
+      <div class="lg:col-span-4 xl:col-span-3 border-r border-slate-200 bg-white overflow-y-auto max-h-[calc(100vh-140px)]">
+        ##%ctrl.listComp##
+      </div>
+      <div class="lg:col-span-8 xl:col-span-9 relative min-h-[460px]">
+        <div class="w-full h-full min-h-[540px]" data-co-element-ref="##:mapCanvas##"></div>
+        ##%ctrl.detailSlot##
+      </div>
+    </div>
+  </main>
+  ###
+  setTimeout(() => ctrl.mount(mapCanvas), 30);
+  ##
+</template>
+
+<template id="zev-MapVehicleSelector">
+  ##
+  const vehicles = data.vehicles || [];
+  const selected = data.selected || '';
+  ##
+  <div class="zev-MapVehicleSelector flex items-center gap-1.5">
+    <span class="text-xs font-bold text-ev-700">🚗</span>
+    <select aria-label="My EV" class="rounded-xl border border-ev-300 bg-ev-50 px-2.5 py-1.5 text-xs font-bold text-ev-900 max-w-[220px]" data-co-event="##:{change: (e) => data.onChange && data.onChange(e.target.value)}##">
+      <option value="">##-t('map_no_car')##</option>
+      ## vehicles.forEach((v) => { ##
+        <option value="##-v.vehicleCode##" ##-selected === v.vehicleCode ? 'selected' : ''##>##-v.manufacturerEn## ##-v.modelNameJa## (##-v.batteryNominalVoltageV##V)</option>
+      ## }); ##
+    </select>
+  </div>
+</template>
+
+<template id="zev-MapStationList">
+  ##
+  const items = data.items || [];
+  const selectedId = data.selectedId || null;
+  ##
+  <div class="zev-MapStationList divide-y divide-slate-100">
+    <div class="px-4 py-2.5 bg-slate-50 text-xs font-bold text-slate-600 flex items-center justify-between">
+      <span>##-t('map_title')##</span>
+      <span class="text-ev-700">##-items.length##拠点</span>
+    </div>
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else if (items.length === 0) { ##
+      <div class="p-8 text-center text-xs text-slate-400">##-t('map_empty')##</div>
+    ## } else { ##
+      ## items.forEach((st) => { const est = st.vehicleEstimate; const isSel = st.id === selectedId; ##
+        <div class="p-3.5 hover:bg-slate-50 cursor-pointer transition ##-isSel ? 'bg-ev-50/70 border-l-4 border-ev-600' : ''##" data-co-event="##:{click: () => data.onSelect(st)}##">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-slate-900 truncate">##-window.pickText(st.nameJa, st.nameKo, st.nameEn)##</div>
+              <div class="text-[11px] text-slate-500 truncate">##-st.addressJa##</div>
+            </div>
+            ## if (est) { ##
+              <span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-black ##-est.compatibleFlag ? 'bg-ev-600 text-white' : 'bg-rose-600 text-white'##">
+                ##-est.compatibleFlag ? est.expectedPeakKw + ' kW' : 'ERR'##
+              </span>
+            ## } else { ##
+              <span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-black bg-slate-800 text-white">##-st.maxOutputKwCached## kW</span>
+            ## } ##
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">急速 ##-st.fastPortCountCached##口</span>
+            ## if (st.supports1000vCached) { ##<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">1000V</span>## } ##
+            ## if (st.supportsNacsCached) { ##<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">NACS</span>## } ##
+            ## if (st.hasRoof) { ##<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">☂️ 屋根あり</span>## } ##
+            ## if (est && est.estMinutes20To80) { ##<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">20→80% ##-est.estMinutes20To80##分</span>## } ##
+            ## if (st.hasCompatWarning) { ##<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">⚠️ ##-t('map_compat_error')##</span>## } ##
+          </div>
+        </div>
+      ## }); ##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-StationDetailDrawer">
+  ##
+  const st = data.station;
+  if (!st) {
+  ##
+  <div class="zev-StationDetailDrawer hidden"></div>
+  ##
+  } else {
+  const chargers = st.chargers || [];
+  const reports = st.reports || [];
+  ##
+  <aside class="zev-StationDetailDrawer absolute top-3 right-3 bottom-3 w-[380px] max-w-[calc(100%-24px)] z-[400] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden zev-fade-in">
+    <div class="p-4 border-b border-slate-200 bg-slate-900 text-white flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-[10px] font-bold text-ev-300">##-st.primaryNetworkCode## · ##-st.roadCategory## ##-st.highwayDirection !== 'NONE' ? '(' + st.highwayDirection + ')' : ''##</div>
+        <h3 class="text-sm font-extrabold leading-snug">##-window.pickText(st.nameJa, st.nameKo, st.nameEn)##</h3>
+        <div class="text-[11px] text-slate-300 truncate">##-st.addressJa##</div>
+      </div>
+      <button type="button" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+      <div class="flex flex-wrap gap-1.5">
+        <span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold">定格最大 ##-st.maxOutputKwCached##kW</span>
+        <span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold">駐車: ##-st.parkingFeeType##</span>
+        ## if (st.telemetrySummary?.successRatePct != null) { ##
+          <span class="px-2 py-0.5 rounded-md bg-ev-100 text-ev-800 font-bold">実測成功率 ##-st.telemetrySummary.successRatePct##%</span>
+        ## } ##
+      </div>
+      <div class="space-y-3">
+        ## chargers.forEach((unit) => { const m = unit.chargerModel; ##
+          <div class="rounded-xl border border-slate-200 p-3 space-y-2 bg-slate-50/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-extrabold text-slate-900">##-unit.unitLabel##</div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ##-unit.modelVerified ? 'bg-ev-100 text-ev-700' : 'bg-amber-100 text-amber-800'##">##-unit.modelVerified ? '型番確定' : '暫定マッピング'##</span>
+            </div>
+            ## if (m) { ##
+              <div class="text-[11px] text-slate-600">##-window.pickText(m.displayNameJa, m.displayNameKo)## · ##-m.outputVoltageMinV || '?'##–##-m.outputVoltageMaxV || '?'##V · ##-m.maxBoostCurrentA || '?'##A</div>
+            ## } ##
+            <div class="space-y-1.5">
+              ## (unit.ports || []).forEach((p) => { const est = p.estimate; ##
+                <div class="bg-white rounded-lg border border-slate-200 p-2 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-800">##-p.portLabel## <span class="text-[10px] text-slate-400">[##-p.connectorType## · 電源盤 ##-p.powerCabinetGroup##]</span></div>
+                    <div class="text-[10px] text-slate-500">定格 ##-p.portMaxKw##kW ##-p.portContinuousKw && p.portContinuousKw !== p.portMaxKw ? '→ ' + p.portContinuousKw + 'kW' : ''##</div>
+                    ## if (est && est.warningMessageKo) { ##
+                      <div class="text-[10px] text-rose-600 font-semibold mt-0.5">⚠️ ##-est.warningMessageKo##</div>
+                    ## } ##
+                  </div>
+                  ## if (est) { ##
+                    <div class="text-right shrink-0">
+                      <div class="font-black ##-est.compatibleFlag ? 'text-ev-600' : 'text-rose-600'##">##-est.compatibleFlag ? est.expectedPeakKw + ' kW' : '不可'##</div>
+                      ## if (est.estMinutes20To80) { ##<div class="text-[10px] text-slate-500">20→80% ##-est.estMinutes20To80##分</div>## } ##
+                    </div>
+                  ## } ##
+                </div>
+              ## }); ##
+            </div>
+            <button type="button" class="w-full py-1.5 rounded-lg bg-ev-50 hover:bg-ev-100 text-ev-700 font-bold text-[11px] cursor-pointer" data-co-event="##:{click: () => data.onOneTapLog(unit)}##">⚡ ##-t('map_log_btn')##</button>
+          </div>
+        ## }); ##
+      </div>
+      <div class="space-y-2 pt-2 border-t border-slate-200">
+        <div class="font-extrabold text-slate-800">最近の現場実測報告 (##-reports.length##)</div>
+        ## reports.slice(0, 5).forEach((r) => { ##
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span class="font-bold text-slate-700">##-r.reporterName## · ##-r.vehicleCode || 'EV'##</span>
+              <span>##-window.ui.formatDate(r.reportedAt)##</span>
+            </div>
+            <div class="text-[11px] text-slate-700">##-r.observedPeakKw ? '実測 ' + r.observedPeakKw + 'kW · ' : ''####-r.commentText##</div>
+          </div>
+        ## }); ##
+      </div>
+    </div>
+    <div class="p-3 border-t border-slate-200 bg-slate-50">
+      <button type="button" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer" data-co-event="##:{click: data.onReport}##">📸 ##-t('map_report_btn')##</button>
+    </div>
+  </aside>
+  ## } ##
+</template>
+
+<template id="zev-StationReportModal">
+  ##
+  const st = data.station;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.createStationReport(st.id, {
+        unitId: f.unitId.value || undefined,
+        reportType: f.reportType.value,
+        vehicleCode: f.vehicleCode.value || undefined,
+        observedPeakKw: f.observedPeakKw.value,
+        observedPostBoostKw: f.observedPostBoostKw.value,
+        commentText: f.commentText.value,
+      });
+      window.ui.showToast('현장 제보가 등록되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-StationReportModal fixed inset-0 z-[500] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 zev-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">##-t('map_report_btn')##</h3>
+        <button type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <div class="text-xs font-semibold text-ev-700">##-window.pickText(st.nameJa, st.nameKo, st.nameEn)##</div>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <select name="unitId" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+          <option value="">충전기 유닛 선택</option>
+          ## (st.chargers || []).forEach((u) => { ##<option value="##-u.unitId##">##-u.unitLabel##</option>## }); ##
+        </select>
+        <select name="reportType" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+          <option value="CHARGE_SUCCESS">충전 성공 실측</option>
+          <option value="CHARGE_FAILURE">충전 실패 / 통신 오류</option>
+          <option value="MODEL_IDENTIFICATION">충전기 형번(명판) 제보</option>
+          <option value="OUTAGE_REPORT">기기 고장 제보</option>
+        </select>
+        <input name="vehicleCode" value="##-data.vehicleCode || ''##" placeholder="차종 코드 (예: HYUNDAI_IONIQ5_84)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <input name="observedPeakKw" type="number" step="0.1" placeholder="실측 피크 kW" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="observedPostBoostKw" type="number" step="0.1" placeholder="부스트 후 kW" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <textarea name="commentText" rows="3" required placeholder="현장 상황, 명판 형번, 대기 줄, 케이블 길이 등" class="w-full rounded-xl border border-slate-200 px-3 py-2"></textarea>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="zev-AddStationModal">
+  ##
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.createStation({
+        nameJa: f.nameJa.value,
+        nameKo: f.nameKo.value,
+        addressJa: f.addressJa.value,
+        prefectureCode: f.prefectureCode.value,
+        lat: Number(f.lat.value),
+        lng: Number(f.lng.value),
+        roadCategory: f.roadCategory.value,
+        chargerModelCode: f.chargerModelCode.value,
+        portCount: Number(f.portCount.value || 1),
+        hasRoof: f.hasRoof.checked,
+      });
+      window.ui.showToast('신규 충전소가 등록되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-AddStationModal fixed inset-0 z-[500] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 zev-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">##-t('map_add_station')##</h3>
+        <button type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <input name="nameJa" required placeholder="충전소 일본어명 (예: 東京タワー駐車場)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <input name="nameKo" required placeholder="충전소 한국어명" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <input name="addressJa" required placeholder="주소 (예: 東京都港区芝公園4-2-8)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2">
+          <input name="prefectureCode" value="13" placeholder="도도부현(13)" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="lat" type="number" step="0.00001" value="35.65858" required placeholder="위도" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="lng" type="number" step="0.00001" value="139.74543" required placeholder="경도" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select name="roadCategory" class="rounded-xl border border-slate-200 px-3 py-2 bg-white">
+            <option value="COMMERCIAL_FACILITY">상업시설</option>
+            <option value="HIGHWAY_SAPA">고속도로 SA/PA</option>
+            <option value="DEALER">딜러</option>
+            <option value="GENERAL_ROAD">일반도로</option>
+          </select>
+          <input name="portCount" type="number" min="1" max="12" value="2" placeholder="포트 수" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <select name="chargerModelCode" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+          <option value="SHINDENGEN_SDQC2F90_S">신덴겐 SDQC2F90 (90kW)</option>
+          <option value="SHINDENGEN_SDQC2F150_BM">신덴겐 SDQC2F150 (150kW 부스트)</option>
+          <option value="TAKAOKA_SERA_400">도코타카오카 SERA-400 (350kW 1000V)</option>
+          <option value="POWERX_HC0358_HV">파워엑스 HC0358 (240kW 1000V)</option>
+          <option value="ABB_TERRA_184_JN">ABB Terra 184 JN (CHAdeMO+NACS)</option>
+        </select>
+        <label class="inline-flex items-center gap-1.5 font-semibold"><input name="hasRoof" type="checkbox" />지붕 있음</label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>

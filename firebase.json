@@ -1,0 +1,85 @@
+{
+  "hosting": {
+    "public": "packages/frontend/dist",
+    "ignore": [
+      "firebase.json",
+      "!**/.well-known/**",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(webp|png|jpg|jpeg|gif|svg|ico|woff|woff2)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(json|txt)",
+        "headers": [
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "zevmap-server",
+          "region": "asia-northeast1"
+        }
+      },
+      {
+        "source": "/api-docs",
+        "run": {
+          "serviceId": "zevmap-server",
+          "region": "asia-northeast1"
+        }
+      },
+      {
+        "source": "/api-docs/**",
+        "run": {
+          "serviceId": "zevmap-server",
+          "region": "asia-northeast1"
+        }
+      },
+      {
+        "source": "/api-docs-json",
+        "run": {
+          "serviceId": "zevmap-server",
+          "region": "asia-northeast1"
+        }
+      },
+      {
+        "source": "/uploads/**",
+        "run": {
+          "serviceId": "zevmap-server",
+          "region": "asia-northeast1"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

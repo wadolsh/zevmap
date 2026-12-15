@@ -1,0 +1,223 @@
+<!-- ZEVMAP 크라우드소싱 검수 큐 · 노코드 동적 폼 빌더 · RBAC 회원 관리 -->
+<template id="zev-AdminPage">
+  ##
+  const tab = data.tab || 'reports';
+  const user = data.user;
+  const setTab = (next) => component.refresh({ tab: next, user });
+  const btnCls = (k) => tab === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+  const body = tab === 'forms'
+    ? tmpl.zev.AdminFormsTab({})
+    : tab === 'users'
+      ? tmpl.zev.AdminUsersTab({})
+      : tmpl.zev.AdminReportsTab({});
+  ##
+  <main class="zev-AdminPage flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-black text-slate-900">##-t('admin_title')##</h1>
+      <div class="flex flex-wrap gap-2 text-xs font-bold">
+        <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-btnCls('reports')##" data-co-event="##:{click: () => setTab('reports')}##">📋 ##-t('admin_tab_reports')##</button>
+        ## if (user && user.role === 'admin') { ##
+          <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-btnCls('forms')##" data-co-event="##:{click: () => setTab('forms')}##">🧩 ##-t('admin_tab_forms')##</button>
+          <button type="button" class="px-4 py-2 rounded-xl cursor-pointer ##-btnCls('users')##" data-co-event="##:{click: () => setTab('users')}##">👥 ##-t('admin_tab_users')##</button>
+        ## } ##
+      </div>
+    </div>
+    ##%body##
+  </main>
+</template>
+
+<template id="zev-AdminReportsTab">
+  ##
+  const state = { items: data.items || null, status: data.status || 'PENDING', page: data.page || 1, total: data.total || 0, totalPages: data.totalPages || 1 };
+  const load = async (st = state.status, pg = 1) => {
+    try {
+      const res = await window.api.listAdminReports({ status: st, page: pg, limit: 15 });
+      component.refresh({ items: res.items || [], status: st, page: res.page, total: res.total, totalPages: res.totalPages });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  const decide = async (id, decision) => {
+    try {
+      await window.api.moderateReport(id, decision);
+      window.ui.showToast(`제보가 ${decision} 처리되었습니다.`, 'success');
+      load(state.status, state.page);
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  if (!state.items) setTimeout(() => load('PENDING', 1), 20);
+  ##
+  <div class="zev-AdminReportsTab space-y-4">
+    <div class="flex gap-2 text-xs font-bold">
+      <button type="button" class="px-3 py-1.5 rounded-lg cursor-pointer ##-state.status === 'PENDING' ? 'bg-amber-500 text-white' : 'bg-white border border-slate-200'##" data-co-event="##:{click: () => load('PENDING', 1)}##">대기중 (PENDING)</button>
+      <button type="button" class="px-3 py-1.5 rounded-lg cursor-pointer ##-state.status === 'VERIFIED' ? 'bg-ev-600 text-white' : 'bg-white border border-slate-200'##" data-co-event="##:{click: () => load('VERIFIED', 1)}##">승인됨 (VERIFIED)</button>
+      <button type="button" class="px-3 py-1.5 rounded-lg cursor-pointer ##-state.status === 'ALL' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'##" data-co-event="##:{click: () => load('ALL', 1)}##">전체</button>
+    </div>
+    ## if (!state.items) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else if (state.items.length === 0) { ##
+      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">검수할 제보가 없습니다.</div>
+    ## } else { ##
+      <div class="space-y-3">
+        ## state.items.forEach((r) => { ##
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-slate-100 font-bold">##-r.reportType##</span>
+                <strong class="text-slate-900">##-r.stationNameJa || r.stationId##</strong>
+                <span class="text-slate-400">by ##-r.reporterName##</span>
+              </div>
+              <div class="text-slate-700">##-r.observedPeakKw ? '실측 ' + r.observedPeakKw + 'kW · ' : ''####-r.commentText##</div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              ## if (r.moderationStatus === 'PENDING') { ##
+                <button type="button" class="px-3 py-1.5 rounded-xl bg-ev-600 text-white font-bold cursor-pointer" data-co-event="##:{click: () => decide(r.id, 'VERIFIED')}##">승인 & 모델확정</button>
+                <button type="button" class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold cursor-pointer" data-co-event="##:{click: () => decide(r.id, 'REJECTED')}##">반려</button>
+              ## } else { ##
+                <span class="px-2.5 py-1 rounded-lg font-bold bg-slate-100 text-slate-600">##-r.moderationStatus##</span>
+              ## } ##
+            </div>
+          </div>
+        ## }); ##
+      </div>
+      ##%tmpl.zev.Pagination({ page: state.page, totalPages: state.totalPages, total: state.total, onPage: (p) => load(state.status, p) })##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-AdminFormsTab">
+  ##
+  const items = data.items || null;
+  const load = async () => {
+    const res = await window.api.listFormSchemas();
+    component.refresh({ items: res || [] });
+  };
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.createFormSchema({
+        target: f.target.value,
+        fieldKey: f.fieldKey.value,
+        labelKo: f.labelKo.value,
+        labelJa: f.labelJa.value,
+        fieldType: f.fieldType.value,
+        options: f.options.value,
+      });
+      f.reset();
+      window.ui.showToast('동적 폼 필드가 추가되었습니다.', 'success');
+      load();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  if (!items) setTimeout(() => load(), 20);
+  ##
+  <div class="zev-AdminFormsTab grid lg:grid-cols-12 gap-6">
+    <form class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs" data-co-event="##:{submit: handleAdd}##">
+      <div class="font-extrabold text-sm">IKUMAP 노코드 동적 필드 추가</div>
+      <select name="target" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+        <option value="station">충전소 스키마 (station)</option>
+        <option value="charging_log">전비 노트 태그 (charging_log)</option>
+        <option value="report">현장 제보 폼 (report)</option>
+      </select>
+      <input name="fieldKey" required placeholder="필드 키 (예: snow_clearance)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+      <input name="labelKo" required placeholder="한국어 라벨 (예: 제설 여부)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+      <input name="labelJa" placeholder="일본어 라벨 (예: 除雪対応)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+      <select name="fieldType" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+        <option value="boolean">Boolean (체크박스)</option>
+        <option value="text">Text (텍스트)</option>
+        <option value="number">Number (숫자)</option>
+        <option value="select">Select (선택 목록)</option>
+      </select>
+      <input name="options" placeholder="Select 옵션 (쉼표 구분)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+      <button type="submit" class="w-full py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">필드 추가</button>
+    </form>
+    <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5 text-xs">
+      <div class="font-extrabold text-sm">등록된 동적 폼 스키마</div>
+      ## (items || []).forEach((f) => { ##
+        <div class="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-ev-100 text-ev-800 font-bold mr-1.5">##-f.target##</span>
+            <strong>##-f.labelKo##</strong> <span class="text-slate-400">(##-f.fieldKey## · ##-f.fieldType##)</span>
+          </div>
+          <button type="button" class="text-rose-600 font-bold cursor-pointer" data-co-event="##:{click: async () => { await window.api.deleteFormSchema(f.id); load(); }}##">##-t('delete')##</button>
+        </div>
+      ## }); ##
+    </div>
+  </div>
+</template>
+
+<template id="zev-AdminUsersTab">
+  ##
+  const query = { search: '', sortBy: 'newest', page: 1, limit: 15 };
+  const listSlot = tmpl.zev.AdminUsersList({ loading: true, items: [] });
+  const load = async () => {
+    try {
+      const res = await window.api.listAdminUsers(query);
+      listSlot.refresh({
+        loading: false,
+        items: res.items || [],
+        total: res.total,
+        page: res.page,
+        totalPages: res.totalPages,
+        onPage: (p) => { query.page = p; load(); },
+        onRoleChange: async (id, role) => {
+          await window.api.updateAdminUserRole(id, role);
+          window.ui.showToast('권한이 변경되었습니다.', 'success');
+          load();
+        },
+      });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  setTimeout(() => load(), 20);
+  ##
+  <div class="zev-AdminUsersTab space-y-4">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap gap-2.5 text-xs">
+      <input type="text" placeholder="이메일 또는 닉네임 검색..." class="flex-1 min-w-[200px] rounded-xl border border-slate-200 px-3 py-2 outline-none" data-co-event="##:{input: (e) => { query.search = e.target.value; query.page = 1; load(); }}##" />
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { query.sortBy = e.target.value; load(); }}##">
+        <option value="newest">가입 최신순</option>
+        <option value="role">역할순</option>
+        <option value="email">이메일순</option>
+      </select>
+    </div>
+    ##%listSlot##
+  </div>
+</template>
+
+<template id="zev-AdminUsersList">
+  ##
+  const items = data.items || [];
+  ##
+  <div class="zev-AdminUsersList bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs">
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else { ##
+      <table class="w-full text-left">
+        <thead class="text-[11px] text-slate-500 border-b border-slate-200">
+          <tr><th class="py-2">이메일</th><th>닉네임</th><th>권역</th><th>RBAC 역할</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ## items.forEach((u) => { ##
+            <tr>
+              <td class="py-2.5 font-bold">##-u.email##</td>
+              <td>##-u.nickname##</td>
+              <td>##-u.utilityRegion##</td>
+              <td>
+                <select class="rounded-lg border border-slate-200 px-2 py-1 bg-white font-bold" data-co-event="##:{change: (e) => data.onRoleChange(u.id, e.target.value)}##">
+                  <option value="user" ##-u.role === 'user' ? 'selected' : ''##>user</option>
+                  <option value="trusted" ##-u.role === 'trusted' ? 'selected' : ''##>trusted</option>
+                  <option value="admin" ##-u.role === 'admin' ? 'selected' : ''##>admin</option>
+                </select>
+              </td>
+            </tr>
+          ## }); ##
+        </tbody>
+      </table>
+      ##%tmpl.zev.Pagination({ page: data.page, totalPages: data.totalPages, total: data.total, onPage: data.onPage })##
+    ## } ##
+  </div>
+</template>

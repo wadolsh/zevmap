@@ -1,0 +1,34 @@
+{
+  "name": "zevmap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZEVMAP (zevmap.com) — 일본 EV 충전소 지도 · 충전기 하드웨어 궁합 DB · 전비 노트 · 전력사 요금제 중개 통합 포털 (VADI + Compomint)",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=packages/server",
+    "dev:frontend": "npm run dev --workspace=packages/frontend",
+    "dev:web": "npm run dev:frontend",
+    "build": "npm run build:server && npm run build:frontend",
+    "build:server": "npm run build --workspace=packages/server",
+    "build:bundle": "npm run build:bundle --workspace=packages/server",
+    "build:frontend": "npm run build --workspace=packages/frontend",
+    "build:web": "npm run build:frontend",
+    "init:db": "npm run init:db --workspace=packages/server",
+    "seed:db": "npm run seed:db --workspace=packages/server",
+    "deploy:frontend": "npm run build:frontend && firebase deploy --only hosting",
+    "deploy:web": "npm run deploy:frontend",
+    "deploy:hosting": "npm run build:frontend && firebase deploy --only hosting",
+    "deploy:firebase": "npm run deploy:frontend",
+    "deploy:server": "node packages/server/scripts/deploy.mjs",
+    "deploy:gcp": "npm run deploy:server",
+    "deploy:all": "npm run deploy:frontend && npm run deploy:server"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "compomint": "file:../compomint"
+  }
+}

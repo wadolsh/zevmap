@@ -1,0 +1,231 @@
+<!-- ZEVMAP 공통 컴포넌트 (각 템플릿 100줄 이하 & 루트 클래스 ID 일치) -->
+<template id="zev-Header">
+  ##
+  const user = data.user || null;
+  const active = data.activePage || 'home';
+  const nav = (p) => window.zevNavigate(p);
+  const linkCls = (k) => active === k ? 'text-ev-600 bg-ev-50' : 'text-slate-600 hover:text-ev-600 hover:bg-slate-50';
+  ##
+  <header class="zev-Header sticky top-0 z-40 w-full bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-2.5 shrink-0" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/'); }}##">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-ev-600 to-volt-600 flex items-center justify-center text-white font-black text-base shadow-sm">⚡</div>
+        <div>
+          <div class="font-extrabold text-slate-900 leading-tight tracking-tight">##-t('app_name')##</div>
+          <div class="text-[10px] font-semibold text-slate-500 hidden lg:block">##-t('app_tagline')##</div>
+        </div>
+      </a>
+      <nav class="hidden md:flex items-center gap-1 text-xs font-bold">
+        <a href="/map" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('map')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/map'); }}##">##-t('nav_map')##</a>
+        <a href="/specs" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('specs')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/specs'); }}##">##-t('nav_specs')##</a>
+        <a href="/energy" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('energy')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/energy'); }}##">##-t('nav_energy')##</a>
+        <a href="/community" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('community')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/community'); }}##">##-t('nav_community')##</a>
+        <a href="/garage" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('garage')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/garage'); }}##">##-t('nav_garage')##</a>
+        ## if (user && (user.role === 'admin' || user.role === 'trusted')) { ##
+          <a href="/admin" class="px-3 py-2 rounded-lg transition-colors ##-linkCls('admin')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/admin'); }}##">##-t('nav_admin')##</a>
+        ## } ##
+      </nav>
+      <div class="flex items-center gap-2">
+        <select aria-label="Language" class="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 cursor-pointer" data-co-event="##:{change: (e) => window.setLang(e.target.value)}##">
+          <option value="ja" ##-window.getLang() === 'ja' ? 'selected' : ''##>##-t('lang_ja')##</option>
+          <option value="ko" ##-window.getLang() === 'ko' ? 'selected' : ''##>##-t('lang_ko')##</option>
+          <option value="en" ##-window.getLang() === 'en' ? 'selected' : ''##>##-t('lang_en')##</option>
+          <option value="zh" ##-window.getLang() === 'zh' ? 'selected' : ''##>##-t('lang_zh')##</option>
+        </select>
+        ## if (user) { ##
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-800">
+            ## if (user.pictureUrl) { ##
+              <img src="##-user.pictureUrl##" alt="" class="w-5 h-5 rounded-full object-cover" />
+            ## } ##
+            ##-user.nickname##
+            <span class="px-1.5 py-0.5 rounded bg-ev-100 text-ev-700 text-[10px] uppercase">##-user.role##</span>
+          </span>
+          <button type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" data-co-event="##:{click: () => window.zevLogout()}##">##-t('nav_logout')##</button>
+        ## } else { ##
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer" data-co-event="##:{click: () => nav('/login')}##">##-t('nav_login')##</button>
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-ev-600 hover:bg-ev-700 text-white shadow-sm cursor-pointer" data-co-event="##:{click: () => nav('/signup')}##">##-t('nav_signup')##</button>
+        ## } ##
+      </div>
+    </div>
+    <div class="md:hidden flex items-center gap-1 px-3 pb-2 overflow-x-auto text-xs font-bold border-t border-slate-100 pt-1.5">
+      <a href="/map" class="px-2.5 py-1 rounded-md shrink-0 ##-linkCls('map')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/map'); }}##">##-t('nav_map')##</a>
+      <a href="/specs" class="px-2.5 py-1 rounded-md shrink-0 ##-linkCls('specs')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/specs'); }}##">##-t('nav_specs')##</a>
+      <a href="/energy" class="px-2.5 py-1 rounded-md shrink-0 ##-linkCls('energy')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/energy'); }}##">##-t('nav_energy')##</a>
+      <a href="/community" class="px-2.5 py-1 rounded-md shrink-0 ##-linkCls('community')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/community'); }}##">##-t('nav_community')##</a>
+      <a href="/garage" class="px-2.5 py-1 rounded-md shrink-0 ##-linkCls('garage')##" data-co-event="##:{click: (e) => { e.preventDefault(); nav('/garage'); }}##">##-t('nav_garage')##</a>
+    </div>
+  </header>
+</template>
+
+<template id="zev-Footer">
+  <footer class="zev-Footer mt-auto border-t border-slate-200 bg-white">
+    <div class="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="font-bold text-slate-700">ZEVMAP (zevmap.com) — Japan EV Infrastructure & Compatibility Portal</div>
+      <div class="flex items-center gap-4">
+        <span>VADI · Compomint · IKUMAP Core · Templyze Export</span>
+        <a href="/api-docs" target="_blank" rel="noopener" class="text-ev-600 font-semibold hover:underline">##-t('nav_api_docs')##</a>
+      </div>
+    </div>
+  </footer>
+</template>
+
+<template id="zev-ConfirmModal">
+  <div class="zev-ConfirmModal fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-5 zev-fade-in">
+      <p class="text-sm font-medium text-slate-800 whitespace-pre-line">##-data.message##</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer" data-co-event="##:{click: data.onCancel}##">##-t('cancel')##</button>
+        <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer" data-co-event="##:{click: data.onConfirm}##">##-t('confirm')##</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="zev-LoadingBox">
+  <div class="zev-LoadingBox flex items-center justify-center py-14 text-sm font-semibold text-slate-500 gap-2.5">
+    <span class="w-4 h-4 border-2 border-ev-600 border-t-transparent rounded-full animate-spin"></span>
+    <span>##-data.text ? data.text : t('loading')##</span>
+  </div>
+</template>
+
+<template id="zev-Pagination">
+  ##
+  const page = Number(data.page || 1);
+  const totalPages = Math.max(1, Number(data.totalPages || 1));
+  const total = Number(data.total || 0);
+  ##
+  <div class="zev-Pagination flex items-center justify-between pt-4 text-xs text-slate-500">
+    <div>Total: <strong class="text-slate-800">##-total##</strong> (##-page## / ##-totalPages##)</div>
+    <div class="flex items-center gap-2">
+      <button type="button" ##-page <= 1 ? 'disabled' : ''## class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40 hover:bg-slate-50 cursor-pointer" data-co-event="##:{click: () => page > 1 && data.onPage(page - 1)}##">##-t('prev')##</button>
+      <button type="button" ##-page >= totalPages ? 'disabled' : ''## class="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40 hover:bg-slate-50 cursor-pointer" data-co-event="##:{click: () => page < totalPages && data.onPage(page + 1)}##">##-t('next')##</button>
+    </div>
+  </div>
+</template>
+
+<template id="zev-SocialLoginBox">
+  ##
+  const postPath = data.postLoginPath || '/map';
+  const handleLineClick = async () => {
+    try {
+      window.ui.showToast(t('auth_line_logging_in'), 'info');
+      await window.zevLoginWithLine(postPath);
+    } catch (err) {
+      window.ui.showToast(`${t('auth_line_failed')}: ${err.message}`, 'error');
+    }
+  };
+  const handleGoogleClick = () => window.zevLoginWithGoogle(postPath);
+  const handleAppleClick = () => window.zevLoginWithApple(postPath);
+  ##
+  <div class="zev-SocialLoginBox space-y-2.5">
+    <button type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#06C755] hover:bg-[#05b34c] active:bg-[#049f43] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer" data-co-event="##:{click: handleLineClick}##">
+      <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
+      </svg>
+      <span>##-t('auth_line_login')##</span>
+    </button>
+    <button type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-sm shadow-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer" data-co-event="##:{click: handleGoogleClick}##">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+        <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+      </svg>
+      <span>##-t('auth_google_login')##</span>
+    </button>
+    <button type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-black text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer" data-co-event="##:{click: handleAppleClick}##">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+      </svg>
+      <span>##-t('auth_apple_login')##</span>
+    </button>
+    <div class="relative flex items-center pt-1.5">
+      <div class="flex-grow border-t border-slate-200"></div>
+      <span class="mx-3 shrink-0 text-[11px] font-semibold text-slate-400">##-t('auth_or_divider')##</span>
+      <div class="flex-grow border-t border-slate-200"></div>
+    </div>
+  </div>
+</template>
+
+<template id="zev-AuthPage">
+  ##
+  const isSignup = data.mode === 'signup';
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    try {
+      const res = isSignup
+        ? await window.api.register({
+            email,
+            password,
+            nickname: form.nickname.value.trim(),
+            lang: window.getLang(),
+            utilityRegion: form.utilityRegion.value,
+          })
+        : await window.api.login(email, password);
+      window.api.setToken(res.token);
+      await window.zevRefreshSession();
+      window.ui.showToast('Welcome to ZEVMAP!', 'success');
+      window.zevNavigate('/map');
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  const quickLogin = async (email, pw) => {
+    try {
+      const res = await window.api.login(email, pw);
+      window.api.setToken(res.token);
+      await window.zevRefreshSession();
+      window.ui.showToast('Demo account signed in', 'success');
+      window.zevNavigate('/garage');
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <main class="zev-AuthPage flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-7 space-y-6">
+      <div class="text-center space-y-1">
+        <div class="inline-flex w-11 h-11 rounded-2xl bg-ev-600 text-white items-center justify-center text-xl font-black">⚡</div>
+        <h1 class="text-xl font-extrabold text-slate-900">##-isSignup ? t('auth_signup_title') : t('auth_login_title')##</h1>
+      </div>
+      ##%tmpl.zev.SocialLoginBox({ postLoginPath: '/map' })##
+      <form class="space-y-4" data-co-event="##:{submit: handleSubmit}##">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">##-t('auth_email')##</label>
+          <input name="email" type="email" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-ev-500 outline-none" placeholder="you@zevmap.com" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">##-t('auth_password')##</label>
+          <input name="password" type="password" required minlength="6" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-ev-500 outline-none" placeholder="••••••••" />
+        </div>
+        ## if (isSignup) { ##
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">##-t('auth_nickname')##</label>
+            <input name="nickname" type="text" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-ev-500 outline-none" placeholder="TokyoEV" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">전력 권역 (Utility Region)</label>
+            <select name="utilityRegion" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white">
+              <option value="tokyo">東京電力 (도쿄 권역)</option>
+              <option value="kansai">関西電力 (간사이 권역)</option>
+              <option value="chubu">中部電力 (주부 권역)</option>
+              <option value="kyushu">九州電力 (규슈 권역)</option>
+              <option value="tohoku">東北電力 (도호쿠 권역)</option>
+            </select>
+          </div>
+        ## } ##
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-ev-600 hover:bg-ev-700 text-white font-bold text-sm shadow-sm cursor-pointer">##-isSignup ? t('nav_signup') : t('nav_login')##</button>
+      </form>
+      <div class="pt-3 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+        <p>##-t('auth_demo_hint')##</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="px-3 py-2 rounded-lg bg-ev-50 text-ev-700 font-bold hover:bg-ev-100 cursor-pointer" data-co-event="##:{click: () => quickLogin('owner@zevmap.com', 'zevmap1234!')}##">Trusted 오너 체험</button>
+          <button type="button" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 cursor-pointer" data-co-event="##:{click: () => quickLogin('admin@zevmap.com', 'admin1234!')}##">Admin 콘솔 체험</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</template>

@@ -1,0 +1,129 @@
+<!-- ZEVMAP 랜딩 페이지 (각 템플릿 100줄 이하) -->
+<template id="zev-LandingPage">
+  ##
+  const nav = (p) => window.zevNavigate(p);
+  const quickSim = tmpl.zev.LandingQuickSim({});
+  ##
+  <main class="zev-LandingPage flex-1">
+    <section class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 text-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-20 grid lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-6">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ev-500/20 border border-ev-400/30 text-ev-300 text-xs font-bold">##-t('hero_badge')##</span>
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight">##-t('hero_title')##</h1>
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">##-t('hero_subtitle')##</p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button type="button" class="px-5 py-3 rounded-xl bg-ev-500 hover:bg-ev-400 text-slate-950 font-extrabold text-sm shadow-lg cursor-pointer" data-co-event="##:{click: () => nav('/map')}##">🗺️ ##-t('hero_cta_map')##</button>
+            <button type="button" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 cursor-pointer" data-co-event="##:{click: () => nav('/specs')}##">⚡ ##-t('hero_cta_compat')##</button>
+            <button type="button" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 cursor-pointer" data-co-event="##:{click: () => nav('/energy')}##">💴 ##-t('hero_cta_energy')##</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-2xl font-black text-ev-400">32+</div>
+              <div class="text-[11px] text-slate-300">##-t('stat_chargers')##</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-2xl font-black text-ev-400">13</div>
+              <div class="text-[11px] text-slate-300">##-t('stat_vehicles')##</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-2xl font-black text-ev-400">V×I</div>
+              <div class="text-[11px] text-slate-300">##-t('stat_engine')##</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-2xl font-black text-ev-400">4言語</div>
+              <div class="text-[11px] text-slate-300">##-t('stat_languages')##</div>
+            </div>
+          </div>
+        </div>
+        <div class="lg:col-span-5">
+          ##%quickSim##
+        </div>
+      </div>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid md:grid-cols-3 gap-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2.5 shadow-sm hover:border-ev-300 transition cursor-pointer" data-co-event="##:{click: () => nav('/map')}##">
+        <div class="w-10 h-10 rounded-xl bg-ev-100 text-ev-700 flex items-center justify-center text-xl">🗺️</div>
+        <h2 class="text-base font-extrabold text-slate-900">##-t('feat_1_title')##</h2>
+        <p class="text-xs text-slate-600 leading-relaxed">##-t('feat_1_desc')##</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2.5 shadow-sm hover:border-ev-300 transition cursor-pointer" data-co-event="##:{click: () => nav('/specs')}##">
+        <div class="w-10 h-10 rounded-xl bg-volt-100 text-volt-700 flex items-center justify-center text-xl">🔌</div>
+        <h2 class="text-base font-extrabold text-slate-900">##-t('feat_2_title')##</h2>
+        <p class="text-xs text-slate-600 leading-relaxed">##-t('feat_2_desc')##</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2.5 shadow-sm hover:border-ev-300 transition cursor-pointer" data-co-event="##:{click: () => nav('/energy')}##">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">📊</div>
+        <h2 class="text-base font-extrabold text-slate-900">##-t('feat_3_title')##</h2>
+        <p class="text-xs text-slate-600 leading-relaxed">##-t('feat_3_desc')##</p>
+      </div>
+    </section>
+  </main>
+</template>
+
+<template id="zev-LandingQuickSim">
+  ##
+  const state = {
+    ev: data.ev || 'HYUNDAI_IONIQ5_84',
+    charger: data.charger || 'TAKAOKA_SERA_400',
+    result: data.result || null,
+  };
+  const runCalc = async () => {
+    try {
+      const res = await window.api.calculateCompatibility({
+        vehicleCode: state.ev,
+        chargerModelCode: state.charger,
+        roadCategory: 'HIGHWAY_SAPA',
+      });
+      component.refresh({ ev: state.ev, charger: state.charger, result: res.estimate });
+    } catch {
+      // silent on landing preview
+    }
+  };
+  if (!state.result) {
+    setTimeout(() => runCalc(), 50);
+  }
+  const est = state.result;
+  ##
+  <div class="zev-LandingQuickSim rounded-2xl bg-slate-800/80 border border-white/10 p-6 space-y-4 backdrop-blur">
+    <div class="flex items-center justify-between">
+      <div class="text-xs font-extrabold text-ev-300 uppercase tracking-wider">⚡ Live Real-Output Preview</div>
+      <span class="text-[10px] px-2 py-0.5 rounded bg-white/10 text-slate-300">2026.12 eMP基準</span>
+    </div>
+    <div class="grid gap-3">
+      <select class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" data-co-event="##:{change: (e) => { state.ev = e.target.value; runCalc(); }}##">
+        <option value="HYUNDAI_IONIQ5_84" ##-state.ev === 'HYUNDAI_IONIQ5_84' ? 'selected' : ''##>Hyundai IONIQ 5 (84kWh · 697V)</option>
+        <option value="TOYOTA_BZ4X_G_2026" ##-state.ev === 'TOYOTA_BZ4X_G_2026' ? 'selected' : ''##>Toyota bZ4X G (288.6V 低電圧)</option>
+        <option value="TOYOTA_BZ4X_Z_2026" ##-state.ev === 'TOYOTA_BZ4X_Z_2026' ? 'selected' : ''##>Toyota bZ4X Z (391V)</option>
+        <option value="NISSAN_SAKURA_20" ##-state.ev === 'NISSAN_SAKURA_20' ? 'selected' : ''##>日産サクラ (350V · 30kW)</option>
+        <option value="TESLA_MODEL3_LR" ##-state.ev === 'TESLA_MODEL3_LR' ? 'selected' : ''##>Tesla Model 3 LR (NACS)</option>
+      </select>
+      <select class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" data-co-event="##:{change: (e) => { state.charger = e.target.value; runCalc(); }}##">
+        <option value="TAKAOKA_SERA_400" ##-state.charger === 'TAKAOKA_SERA_400' ? 'selected' : ''##>東光高岳 SERA-400 (350kW · 1,000V)</option>
+        <option value="SHINDENGEN_SDQC2F150_BM" ##-state.charger === 'SHINDENGEN_SDQC2F150_BM' ? 'selected' : ''##>新電元 SDQC2F150 (150kW · 450Vブースト)</option>
+        <option value="SHINDENGEN_SDQC2F90_S" ##-state.charger === 'SHINDENGEN_SDQC2F90_S' ? 'selected' : ''##>新電元 SDQC2F90 (90kW · 200A)</option>
+        <option value="NICHICON_NQC_A502" ##-state.charger === 'NICHICON_NQC_A502' ? 'selected' : ''##>ニチコン NQC-A502 (旧型50kW · 100A)</option>
+        <option value="HASETEC_QC03_3P3W" ##-state.charger === 'HASETEC_QC03_3P3W' ? 'selected' : ''##>ハセテック QC03 (旧型44kW · 互換注意)</option>
+      </select>
+    </div>
+    ## if (est) { ##
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <div class="rounded-xl bg-slate-900/90 p-3 text-center">
+          <div class="text-[10px] text-slate-400">実測期待ピーク</div>
+          <div class="text-lg font-black ##-est.compatibleFlag ? 'text-ev-400' : 'text-rose-400'##">##-est.expectedPeakKw## kW</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/90 p-3 text-center">
+          <div class="text-[10px] text-slate-400">20→80%目安</div>
+          <div class="text-lg font-black text-white">##-est.estMinutes20To80 ? est.estMinutes20To80 + '分' : '不可'##</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/90 p-3 text-center">
+          <div class="text-[10px] text-slate-400">ライト単価</div>
+          <div class="text-lg font-black text-amber-300">##-est.effectiveYenPerKwhLight ? est.effectiveYenPerKwhLight + '円' : '-'##</div>
+        </div>
+      </div>
+      ## if (est.warningMessageKo) { ##
+        <div class="text-[11px] px-3 py-2 rounded-lg bg-amber-500/20 border border-amber-400/30 text-amber-200">⚠️ ##-est.warningMessageKo##</div>
+      ## } ##
+    ## } ##
+  </div>
+</template>

@@ -1,0 +1,50 @@
+{
+  "name": "@zevmap/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZEVMAP 백엔드 API 서버 (VADI Framework + MongoDB GeoJSON / PostgreSQL DDL 호환)",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon -w src -e ts,json --exec \"tsc && tsc-alias && node dist/zevmap/packages/server/src/main.js\"",
+    "build": "tsc && tsc-alias",
+    "build:bundle": "npm run build && node build.js",
+    "start": "node dist/zevmap/packages/server/src/main.js",
+    "start:bundle": "node dist/main.js",
+    "init:db": "node scripts/init_db.mjs",
+    "seed:db": "node scripts/seed.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@apidevtools/swagger-parser": "^12.1.0",
+    "@vadi/aop": "file:../../../vadi/packages/aop",
+    "@vadi/common": "file:../../../vadi/packages/common",
+    "@vadi/config": "file:../../../vadi/packages/config",
+    "@vadi/core": "file:../../../vadi/packages/core",
+    "@vadi/exception": "file:../../../vadi/packages/exception",
+    "@vadi/logging": "file:../../../vadi/packages/logging",
+    "@vadi/mongodb": "file:../../../vadi/packages/mongodb",
+    "@vadi/swagger": "file:../../../vadi/packages/swagger",
+    "@vadi/validation": "file:../../../vadi/packages/validation",
+    "ajv": "^8.18.0",
+    "ajv-formats": "^3.0.1",
+    "busboy": "^1.6.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "dotenv": "^16.4.5",
+    "firebase-admin": "^13.10.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.15.0",
+    "reflect-metadata": "^0.2.2",
+    "swagger-ui-dist": "^5.32.1",
+    "yaml": "^2.8.3"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "nodemon": "^3.1.14",
+    "tsc-alias": "^1.8.16",
+    "tsx": "^4.21.0",
+    "typescript": "^5.6.0"
+  }
+}

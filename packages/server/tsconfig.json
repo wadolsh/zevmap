@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "declaration": false,
+    "declarationMap": false,
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "baseUrl": ".",
+    "paths": {
+      "mongodb": [
+        "../../node_modules/mongodb"
+      ],
+      "@vadi/*": [
+        "../../../vadi/packages/*/src/index.ts",
+        "../../../vadi/packages/*/src/index.js",
+        "../../../vadi/packages/*/src/index.d.ts"
+      ]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

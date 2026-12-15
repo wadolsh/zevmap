@@ -1,0 +1,256 @@
+<!-- ZEVMAP 커뮤니티 게시판 (오너 라운지 · 현장 속보 · Q&A · 공지사항) -->
+<template id="zev-CommunityPage">
+  ##
+  const query = { boardType: 'all', search: '', sortBy: 'newest', page: 1, limit: 10 };
+  const listComp = tmpl.zev.CommunityList({ loading: true, items: [] });
+
+  const load = async () => {
+    try {
+      const res = await window.api.listPosts(query);
+      listComp.refresh({
+        loading: false,
+        items: res.items || [],
+        total: res.total,
+        page: res.page,
+        totalPages: res.totalPages,
+        onPage: (p) => { query.page = p; load(); },
+        onOpen: (post) => openDetail(post.id),
+      });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+
+  const openDetail = async (id) => {
+    try {
+      const post = await window.api.getPost(id);
+      let closeFn = () => {};
+      const modal = tmpl.zev.CommunityDetailModal({
+        post,
+        onClose: () => { closeFn(); load(); },
+      });
+      closeFn = window.ui.openModal(modal);
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+
+  const openWrite = () => {
+    if (!window.api.getToken()) {
+      window.ui.showToast(t('login_required'), 'info');
+      window.zevNavigate('/login');
+      return;
+    }
+    let closeFn = () => {};
+    const modal = tmpl.zev.CommunityWriteModal({
+      onClose: () => closeFn(),
+      onSaved: () => { closeFn(); load(); },
+    });
+    closeFn = window.ui.openModal(modal);
+  };
+
+  setTimeout(() => load(), 20);
+  ##
+  <main class="zev-CommunityPage flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-black text-slate-900">##-t('comm_title')##</h1>
+      <button type="button" class="px-4 py-2 rounded-xl bg-ev-600 hover:bg-ev-700 text-white text-xs font-bold shadow-sm cursor-pointer" data-co-event="##:{click: openWrite}##">✍️ ##-t('comm_write_btn')##</button>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2.5 text-xs">
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white font-bold" data-co-event="##:{change: (e) => { query.boardType = e.target.value; query.page = 1; load(); }}##">
+        <option value="all">##-t('comm_tab_all')##</option>
+        <option value="vehicle_lounge">##-t('comm_tab_lounge')##</option>
+        <option value="station_report">##-t('comm_tab_report')##</option>
+        <option value="qna">##-t('comm_tab_qna')##</option>
+        <option value="notice">##-t('comm_tab_notice')##</option>
+      </select>
+      <input type="text" placeholder="##-t('comm_search_placeholder')##" class="flex-1 min-w-[200px] rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-ev-500" data-co-event="##:{input: (e) => { query.search = e.target.value; query.page = 1; load(); }}##" />
+      <select class="rounded-xl border border-slate-200 px-3 py-2 bg-white" data-co-event="##:{change: (e) => { query.sortBy = e.target.value; load(); }}##">
+        <option value="newest">新着順</option>
+        <option value="likes">いいね順</option>
+        <option value="comments">コメント順</option>
+      </select>
+    </div>
+    ##%listComp##
+  </main>
+</template>
+
+<template id="zev-CommunityList">
+  ##
+  const items = data.items || [];
+  const badgeMap = { notice: 'bg-rose-100 text-rose-700', station_report: 'bg-amber-100 text-amber-800', vehicle_lounge: 'bg-ev-100 text-ev-700', qna: 'bg-volt-100 text-volt-700' };
+  ##
+  <div class="zev-CommunityList space-y-3">
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else if (items.length === 0) { ##
+      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">投稿がありません。</div>
+    ## } else { ##
+      <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-sm">
+        ## items.forEach((p) => { ##
+          <div class="p-4 hover:bg-slate-50 cursor-pointer transition space-y-1.5" data-co-event="##:{click: () => data.onOpen(p)}##">
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded font-bold ##-badgeMap[p.boardType] || 'bg-slate-100 text-slate-700'##">##-p.boardType##</span>
+              ## if (p.vehicleCode) { ##<span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-slate-700">🚗 ##-p.vehicleCode##</span>## } ##
+              ## if (p.stationName) { ##<span class="px-1.5 py-0.5 rounded bg-ev-50 font-bold text-ev-700">📍 ##-p.stationName##</span>## } ##
+              <span class="ml-auto text-slate-400">##-window.ui.formatDate(p.createdAt)##</span>
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-900">##-p.title##</h3>
+            <p class="text-xs text-slate-600 line-clamp-2">##-p.content##</p>
+            <div class="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+              <span class="font-bold text-slate-700">##-p.authorNickname##</span>
+              <span>👍 ##-p.likesCount##</span>
+              <span>💬 ##-p.commentsCount##</span>
+              <span>👁️ ##-p.viewsCount##</span>
+            </div>
+          </div>
+        ## }); ##
+      </div>
+      ##%tmpl.zev.Pagination({ page: data.page, totalPages: data.totalPages, total: data.total, onPage: data.onPage })##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-CommunityDetailModal">
+  ##
+  const post = data.post;
+  let likesCount = post.likesCount || 0;
+  let cPage = 1;
+  let cSort = 'oldest';
+  const commentsSlot = tmpl.zev.CommunityCommentsList({ loading: true, items: [] });
+
+  const loadComments = async () => {
+    try {
+      const res = await window.api.listComments(post.id, { page: cPage, limit: 8, sortBy: cSort });
+      commentsSlot.refresh({
+        loading: false,
+        items: res.items || [],
+        total: res.total,
+        page: res.page,
+        totalPages: res.totalPages,
+        onPage: (p) => { cPage = p; loadComments(); },
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLike = async () => {
+    if (!window.api.getToken()) return window.ui.showToast(t('login_required'), 'info');
+    try {
+      const r = await window.api.togglePostLike(post.id);
+      likesCount = r.likesCount;
+      if (likeBtn) likeBtn.textContent = `👍 ${likesCount}`;
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+
+  const handleComment = async (e) => {
+    e.preventDefault();
+    if (!window.api.getToken()) return window.ui.showToast(t('login_required'), 'info');
+    const txt = e.target.content.value.trim();
+    if (!txt) return;
+    try {
+      await window.api.createComment(post.id, txt);
+      e.target.reset();
+      loadComments();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  setTimeout(() => loadComments(), 20);
+  ##
+  <div class="zev-CommunityDetailModal fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto zev-fade-in">
+      <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <div class="text-[11px] font-bold text-ev-700">##-post.boardType## · ##-post.authorNickname## · ##-window.ui.formatDate(post.createdAt)##</div>
+          <h2 class="text-lg font-black text-slate-900 mt-0.5">##-post.title##</h2>
+        </div>
+        <button type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <div class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">##-post.content##</div>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button type="button" data-co-element-ref="##:likeBtn##" class="px-3.5 py-1.5 rounded-xl bg-ev-50 hover:bg-ev-100 text-ev-700 text-xs font-bold cursor-pointer" data-co-event="##:{click: handleLike}##">👍 ##-likesCount##</button>
+        <select class="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white" data-co-event="##:{change: (e) => { cSort = e.target.value; cPage = 1; loadComments(); }}##">
+          <option value="oldest">古い順</option>
+          <option value="newest">新着順</option>
+        </select>
+      </div>
+      ##%commentsSlot##
+      <form class="flex gap-2 pt-2" data-co-event="##:{submit: handleComment}##">
+        <input name="content" required placeholder="コメントを入力..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-ev-500" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">投稿</button>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="zev-CommunityCommentsList">
+  ##
+  const items = data.items || [];
+  ##
+  <div class="zev-CommunityCommentsList space-y-2">
+    ## if (data.loading) { ##
+      ##%tmpl.zev.LoadingBox({})##
+    ## } else if (items.length === 0) { ##
+      <div class="text-xs text-slate-400 py-3 text-center">첫 댓글을 남겨보세요.</div>
+    ## } else { ##
+      ## items.forEach((c) => { ##
+        <div class="p-3 rounded-xl bg-slate-50 text-xs space-y-1">
+          <div class="flex justify-between text-[11px]"><strong class="text-slate-800">##-c.authorNickname##</strong><span class="text-slate-400">##-window.ui.formatDate(c.createdAt)##</span></div>
+          <div class="text-slate-700">##-c.content##</div>
+        </div>
+      ## }); ##
+      ##%tmpl.zev.Pagination({ page: data.page, totalPages: data.totalPages, total: data.total, onPage: data.onPage })##
+    ## } ##
+  </div>
+</template>
+
+<template id="zev-CommunityWriteModal">
+  ##
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.createPost({
+        boardType: f.boardType.value,
+        vehicleCode: f.vehicleCode.value || null,
+        title: f.title.value,
+        content: f.content.value,
+        tags: f.tags.value,
+      });
+      window.ui.showToast('게시글이 등록되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-CommunityWriteModal fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 zev-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">##-t('comm_write_btn')##</h3>
+        <button type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <div class="grid grid-cols-2 gap-2">
+          <select name="boardType" class="rounded-xl border border-slate-200 px-3 py-2 bg-white">
+            <option value="vehicle_lounge">차종별 오너 라운지</option>
+            <option value="station_report">충전소 현장 속보</option>
+            <option value="qna">Q&A</option>
+          </select>
+          <input name="vehicleCode" placeholder="관련 차종 코드 (선택)" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <input name="title" required placeholder="제목" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <textarea name="content" rows="5" required placeholder="내용을 입력하세요..." class="w-full rounded-xl border border-slate-200 px-3 py-2"></textarea>
+        <input name="tags" placeholder="태그 (쉼표 구분: 에비나SA, 실전비)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <div class="flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>

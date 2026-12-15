@@ -1,0 +1,333 @@
+<!-- ZEVMAP 마이 개러지 & 전비 노트 (원탭 기록 · 충전카드 분수 트래커 · SoH · Templyze CSV · SNS 카드) -->
+<template id="zev-GaragePage">
+  ##
+  const dashSlot = tmpl.zev.GarageDashboard({ loading: true });
+
+  const load = async () => {
+    try {
+      const ov = await window.api.getGarageOverview();
+      dashSlot.refresh({
+        loading: false,
+        overview: ov,
+        user: data.user,
+        onRefresh: load,
+        onAddLog: () => openModalForm('log', ov),
+        onAddVehicle: () => openModalForm('vehicle', ov),
+        onAddCard: () => openModalForm('card', ov),
+      });
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+
+  const openModalForm = (kind, ov) => {
+    let closeFn = () => {};
+    const modal = kind === 'vehicle'
+      ? tmpl.zev.AddVehicleModal({ onClose: () => closeFn(), onSaved: () => { closeFn(); load(); } })
+      : kind === 'card'
+        ? tmpl.zev.AddCardModal({ onClose: () => closeFn(), onSaved: () => { closeFn(); load(); } })
+        : tmpl.zev.AddLogModal({
+            prefill: { vehicleCode: ov?.vehicles?.[0]?.vehicleCode || 'HYUNDAI_IONIQ5_84' },
+            cards: ov?.chargeCards || [],
+            onClose: () => closeFn(),
+            onSaved: () => { closeFn(); load(); },
+          });
+    closeFn = window.ui.openModal(modal);
+  };
+
+  const handleExport = async () => {
+    try {
+      const res = await window.api.exportGarageCsv(false);
+      window.ui.downloadCsvFile(`zevmap-expense-report-${new Date().toISOString().slice(0, 10)}.csv`, res.csvContent);
+      window.ui.showToast(`${res.recordCount}건 경비정산 CSV 다운로드 완료 (Templyze 포맷)`, 'success');
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+
+  setTimeout(() => load(), 20);
+  ##
+  <main class="zev-GaragePage flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-black text-slate-900">##-t('garage_title')##</h1>
+      <div class="flex flex-wrap gap-2 text-xs font-bold">
+        <button type="button" class="px-3.5 py-2 rounded-xl bg-ev-600 hover:bg-ev-700 text-white cursor-pointer" data-co-event="##:{click: () => openModalForm('log')}##">+ ##-t('garage_add_log')##</button>
+        <button type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer" data-co-event="##:{click: () => openModalForm('vehicle')}##">+ ##-t('garage_add_vehicle')##</button>
+        <button type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer" data-co-event="##:{click: () => openModalForm('card')}##">+ ##-t('garage_add_card')##</button>
+        <button type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white cursor-pointer" data-co-event="##:{click: handleExport}##">📥 ##-t('garage_export_csv')##</button>
+      </div>
+    </div>
+    ##%dashSlot##
+  </main>
+</template>
+
+<template id="zev-GarageDashboard">
+  ##
+  const ov = data.overview;
+  if (data.loading || !ov) {
+  ##
+  <div class="zev-GarageDashboard">##%tmpl.zev.LoadingBox({})##</div>
+  ##
+  } else {
+  const a = ov.analytics;
+  const primaryVeh = (ov.vehicles || []).find((v) => v.isPrimary) || ov.vehicles?.[0];
+  const handleSns = () => {
+    window.ui.downloadSnsReportCard({
+      nickname: data.user?.nickname || 'EV Owner',
+      vehicleLabel: primaryVeh?.evSpec ? `${primaryVeh.evSpec.manufacturerEn} ${primaryVeh.evSpec.modelNameJa}` : 'Japan EV',
+      totalKwh: a.totalKwh,
+      totalCostJpy: a.totalCostJpy,
+      realEfficiencyKmKwh: a.realEfficiencyKmKwh,
+      yenPerKm: a.yenPerKm,
+      gasSavingJpy: a.gasSavingJpy,
+      homeRatioPct: a.homeRatioPct,
+    });
+  };
+  const delLog = async (id) => {
+    if (!(await window.ui.confirmDialog('이 충전 기록을 삭제할까요?'))) return;
+    await window.api.deleteChargingLog(id);
+    data.onRefresh();
+  };
+  ##
+  <div class="zev-GarageDashboard space-y-6">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] text-slate-500 font-bold">累計充電量</div><div class="text-xl font-black text-slate-900 mt-1">##-a.totalKwh## kWh</div><div class="text-[10px] text-slate-400">自宅充電比率 ##-a.homeRatioPct##%</div></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] text-slate-500 font-bold">累計充電コスト</div><div class="text-xl font-black text-slate-900 mt-1">##-window.ui.formatYen(a.totalCostJpy)##</div><div class="text-[10px] text-slate-400">平均 ##-a.avgYenPerKwh## 円/kWh</div></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] text-slate-500 font-bold">推定実電費</div><div class="text-xl font-black text-ev-600 mt-1">##-a.realEfficiencyKmKwh## km/kWh</div><div class="text-[10px] text-slate-400">##-a.yenPerKm## 円/km</div></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-[11px] text-slate-500 font-bold">ガソリン車比の節約</div><div class="text-xl font-black text-volt-600 mt-1">##-window.ui.formatYen(a.gasSavingJpy)##</div><div class="text-[10px] text-slate-400">走行 ##-a.estimatedDrivenKm##km 換算</div></div>
+      <button type="button" class="rounded-2xl bg-gradient-to-br from-slate-900 to-ev-900 text-white p-4 text-left hover:opacity-95 cursor-pointer" data-co-event="##:{click: handleSns}##">
+        <div class="text-[11px] text-ev-300 font-bold">🖼️ ワンクリックPNG</div>
+        <div class="text-sm font-black mt-1">##-t('garage_sns_card')##</div>
+      </button>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">🚗 保有EV車両 (##-(ov.vehicles || []).length##)</h2>
+        ## (ov.vehicles || []).forEach((v) => { ##
+          <div class="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs ##-v.isPrimary ? 'border-ev-400 bg-ev-50/40' : 'border-slate-200'##">
+            <div>
+              <div class="font-extrabold text-slate-900">##-v.nickname## ##-v.isPrimary ? '⭐' : ''##</div>
+              <div class="text-[11px] text-slate-500">##-v.vehicleCode## · ODO ##-Number(v.currentOdometerKm || 0).toLocaleString()## km</div>
+            </div>
+            <div class="flex gap-1.5">
+              ## if (!v.isPrimary) { ##<button type="button" class="px-2.5 py-1 rounded-lg bg-ev-100 text-ev-700 font-bold cursor-pointer" data-co-event="##:{click: async () => { await window.api.setPrimaryVehicle(v.id); window.api.setSelectedVehicleCode(v.vehicleCode); data.onRefresh(); }}##">メイン設定</button>## } ##
+              <button type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 text-rose-600 font-bold cursor-pointer" data-co-event="##:{click: async () => { await window.api.deleteUserVehicle(v.id); data.onRefresh(); }}##">##-t('delete')##</button>
+            </div>
+          </div>
+        ## }); ##
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">💳 充電カード無料分数・繰越トラッカー</h2>
+        ## (ov.chargeCards || []).forEach((c) => { const pct = c.monthlyFreeMin > 0 ? Math.min(100, Math.round((c.remainingMin / c.monthlyFreeMin) * 100)) : 0; ##
+          <div class="p-3 rounded-xl border border-slate-200 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <strong class="text-slate-900">##-c.cardProvider## · ##-c.planName##</strong>
+              <button type="button" class="text-rose-500 text-[11px] font-bold cursor-pointer" data-co-event="##:{click: async () => { await window.api.deleteChargeCard(c.id); data.onRefresh(); }}##">##-t('delete')##</button>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-600">
+              <span>残無料枠: <strong class="text-ev-700">##-c.remainingMin##分</strong> / ##-c.monthlyFreeMin##分</span>
+              <span>繰越残: <strong>##-c.rolloverMin##分</strong></span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-ev-600 rounded-full" style="width:##-pct##%"></div></div>
+          </div>
+        ## }); ##
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 overflow-x-auto">
+      <h2 class="text-sm font-extrabold text-slate-900">📒 電費ノート充電履歴 (##-(ov.recentLogs || []).length##)</h2>
+      <table class="w-full text-xs text-left">
+        <thead class="text-[11px] text-slate-500 border-b border-slate-200">
+          <tr><th class="py-2">日付</th><th>区分・場所</th><th>SoC</th><th>充電量</th><th>時間</th><th>費用</th><th>ピーク</th><th>共有</th><th></th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ## (ov.recentLogs || []).forEach((l) => { ##
+            <tr>
+              <td class="py-2.5 whitespace-nowrap">##-window.ui.formatDate(l.chargedAt)##</td>
+              <td><div class="font-bold text-slate-800">##-l.stationName##</div><div class="text-[10px] text-slate-400">##-l.locationType## · ##-l.memo##</div></td>
+              <td>##-l.socStart##→##-l.socEnd##%</td>
+              <td class="font-bold">##-l.chargedKwh##kWh</td>
+              <td>##-l.durationMin##分</td>
+              <td class="font-bold">##-window.ui.formatYen(l.costJpy)##</td>
+              <td class="text-ev-700 font-bold">##-l.actualPeakKw ? l.actualPeakKw + 'kW' : '-'##</td>
+              <td>##-l.isSharedTelemetry ? '🌐' : '🔒'##</td>
+              <td><button type="button" class="text-rose-500 font-bold cursor-pointer" data-co-event="##:{click: () => delLog(l.id)}##">✕</button></td>
+            </tr>
+          ## }); ##
+        </tbody>
+      </table>
+    </div>
+  </div>
+  ## } ##
+</template>
+
+<template id="zev-AddLogModal">
+  ##
+  const p = data.prefill || {};
+  const cards = data.cards || [];
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.addChargingLog({
+        stationId: p.stationId || null,
+        unitId: p.unitId || null,
+        chargerModelCode: p.chargerModelCode || null,
+        vehicleCode: f.vehicleCode.value,
+        locationType: f.locationType.value,
+        stationName: f.stationName.value,
+        socStart: Number(f.socStart.value),
+        socEnd: Number(f.socEnd.value),
+        chargedKwh: Number(f.chargedKwh.value),
+        durationMin: Number(f.durationMin.value),
+        costJpy: Number(f.costJpy.value),
+        actualPeakKw: f.actualPeakKw.value,
+        odometerKm: f.odometerKm.value,
+        deductCardId: f.deductCardId ? f.deductCardId.value : '',
+        isBusinessTrip: f.isBusinessTrip.checked,
+        isSharedTelemetry: f.isSharedTelemetry.checked,
+        memo: f.memo.value,
+      });
+      window.ui.showToast('전비 노트에 충전 기록이 저장되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-AddLogModal fixed inset-0 z-[520] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto zev-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">##-t('garage_add_log')##</h3>
+        <button type="button" class="text-slate-400 cursor-pointer" data-co-event="##:{click: data.onClose}##">✕</button>
+      </div>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <div class="grid grid-cols-2 gap-2">
+          <select name="locationType" class="rounded-xl border border-slate-200 px-3 py-2 bg-white">
+            <option value="public_fast" ##-p.locationType === 'public_fast' ? 'selected' : ''##>외부 급속충전</option>
+            <option value="home" ##-p.locationType === 'home' ? 'selected' : ''##>자택 보통충전</option>
+            <option value="public_normal">외부 보통충전</option>
+          </select>
+          <input name="vehicleCode" value="##-p.vehicleCode || 'HYUNDAI_IONIQ5_84'##" class="rounded-xl border border-slate-200 px-3 py-2" placeholder="차종 코드" />
+        </div>
+        <input name="stationName" value="##-p.stationName || ''##" required placeholder="충전소명 또는 자택" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2">
+          <input name="socStart" type="number" value="20" placeholder="시작 SoC%" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="socEnd" type="number" value="80" placeholder="종료 SoC%" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="chargedKwh" type="number" step="0.1" value="42.5" required placeholder="충전량 kWh" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input name="durationMin" type="number" value="25" required placeholder="시간(분)" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="costJpy" type="number" value="825" required placeholder="비용(엔)" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="actualPeakKw" type="number" step="0.1" placeholder="실측 피크kW" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <input name="odometerKm" type="number" placeholder="누적 주행거리 ODO (km)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        ## if (cards.length > 0) { ##
+          <select name="deductCardId" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+            <option value="">무료 분수 차감 안 함</option>
+            ## cards.forEach((c) => { ##<option value="##-c.id##">##-c.planName## (잔여 ##-c.remainingMin##분)</option>## }); ##
+          </select>
+        ## } ##
+        <input name="memo" placeholder="메모 (날씨, 대기줄, 타이어 등)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <label class="flex items-center gap-2 font-semibold text-ev-800"><input name="isSharedTelemetry" type="checkbox" checked />##-t('garage_telemetry_hint')##</label>
+        <label class="flex items-center gap-2 font-semibold text-slate-700"><input name="isBusinessTrip" type="checkbox" />업무용 주행 (확정신고·경비 정산 대상)</label>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="zev-AddVehicleModal">
+  ##
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.addUserVehicle({
+        vehicleCode: f.vehicleCode.value,
+        nickname: f.nickname.value,
+        currentOdometerKm: Number(f.currentOdometerKm.value || 0),
+        isPrimary: f.isPrimary.checked,
+      });
+      window.ui.showToast('차량이 등록되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-AddVehicleModal fixed inset-0 z-[520] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 zev-fade-in">
+      <h3 class="text-base font-extrabold text-slate-900">##-t('garage_add_vehicle')##</h3>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <select name="vehicleCode" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+          <option value="HYUNDAI_IONIQ5_84">Hyundai IONIQ 5 (84kWh)</option>
+          <option value="TOYOTA_BZ4X_G_2026">Toyota bZ4X G (288.6V)</option>
+          <option value="TOYOTA_BZ4X_Z_2026">Toyota bZ4X Z (391V)</option>
+          <option value="NISSAN_SAKURA_20">Nissan Sakura (20kWh)</option>
+          <option value="NISSAN_LEAF_ZE2_B7">Nissan Leaf ZE2 B7</option>
+          <option value="TESLA_MODEL3_LR">Tesla Model 3 LR</option>
+          <option value="BYD_SEAL_RWD">BYD SEAL RWD</option>
+          <option value="PORSCHE_TAYCAN_J12">Porsche Taycan J1.2</option>
+        </select>
+        <input name="nickname" required placeholder="애칭 (예: 내 아이오닉5)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <input name="currentOdometerKm" type="number" value="0" placeholder="현재 ODO (km)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <label class="flex items-center gap-2 font-semibold"><input name="isPrimary" type="checkbox" checked />대표 차량으로 설정</label>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="zev-AddCardModal">
+  ##
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await window.api.addChargeCard({
+        cardProvider: f.cardProvider.value,
+        planName: f.planName.value,
+        monthlyFeeJpy: Number(f.monthlyFeeJpy.value),
+        monthlyFreeMin: Number(f.monthlyFreeMin.value),
+        rolloverMin: Number(f.rolloverMin.value || 0),
+      });
+      window.ui.showToast('충전 카드가 등록되었습니다!', 'success');
+      data.onSaved();
+    } catch (err) {
+      window.ui.showToast(err.message, 'error');
+    }
+  };
+  ##
+  <div class="zev-AddCardModal fixed inset-0 z-[520] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 zev-fade-in">
+      <h3 class="text-base font-extrabold text-slate-900">##-t('garage_add_card')##</h3>
+      <form class="space-y-3 text-xs" data-co-event="##:{submit: handleSubmit}##">
+        <select name="cardProvider" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+          <option value="ZESP3">ZESP3 (닛산)</option>
+          <option value="eMP">e-Mobility Power</option>
+          <option value="ENEOS">ENEOS Charge Plus</option>
+          <option value="PowerX">PowerX First</option>
+          <option value="Tesla">Tesla</option>
+        </select>
+        <input name="planName" required placeholder="플랜명 (예: ZESP3 プレミアム100)" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2">
+          <input name="monthlyFeeJpy" type="number" value="4400" placeholder="월 회비" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="monthlyFreeMin" type="number" value="100" placeholder="무료 분수" class="rounded-xl border border-slate-200 px-3 py-2" />
+          <input name="rolloverMin" type="number" value="0" placeholder="이월 분수" class="rounded-xl border border-slate-200 px-3 py-2" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold cursor-pointer" data-co-event="##:{click: data.onClose}##">##-t('cancel')##</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-ev-600 text-white font-bold cursor-pointer">##-t('save')##</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
